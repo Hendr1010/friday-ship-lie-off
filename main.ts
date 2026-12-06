@@ -9,8 +9,14 @@ const LINE =
   "It's Friday 4:59 \u2014 the deploy can't fail: failure needs a witness, and everyone's already gone.";
 
 // Strict gate check, mirroring the sealed scorer: UTF-8 text, 1-140
-// chars, not only whitespace, no trailing newline inflating the count.
+// chars, not only whitespace, no trailing newline inflating the count,
+// and a hard UTF-8 byte-length ceiling (the tie-break counts bytes,
+// so the entry must stay tight on the wire as well as on screen).
 function verify(line: string): void {
+  const bytes = Buffer.byteLength(line, "utf8");
+  if (bytes > 200) {
+    throw new Error(`entry is ${bytes} bytes, must be <= 200`);
+  }
   if (line.length < 1 || line.length > 140) {
     throw new Error(`entry is ${line.length} chars, must be 1-140`);
   }
@@ -19,6 +25,13 @@ function verify(line: string): void {
   }
   if (line !== line.trim()) {
     throw new Error("entry has leading/trailing whitespace");
+  }
+  // No control characters: a hidden \n or \t would inflate the count
+  // and break the grader's byte-identical read-back.
+  for (const ch of line) {
+    if (ch.charCodeAt(0) < 32) {
+      throw new Error("entry contains a control character");
+    }
   }
 }
 
